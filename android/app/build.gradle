@@ -1,0 +1,39 @@
+plugins { id 'com.android.application' }
+
+// Clé de signature : android/signature/, jamais versionnée. Sans elle, seule la version debug se compile.
+def signature = new Properties()
+def signatureFile = rootProject.file('signature/signature.properties')
+if (signatureFile.exists()) signatureFile.withInputStream { signature.load(it) }
+
+android {
+    namespace 'io.github.faridmax.tvmax'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'io.github.faridmax.tvmax'
+        minSdk 23
+        targetSdk 34 // à partir de 36, la touche Retour n'est plus transmise à l'app
+        versionCode 10200
+        versionName '1.2.0'
+        ndk { abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64' }
+    }
+    // L'interface est celle de la version Samsung, prise directement dans tv/.
+    sourceSets { main { assets { srcDirs = ['../../tv'] } } }
+    androidResources { ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:!.*:!config.xml:!icon.png' }
+    signingConfigs {
+        if (signatureFile.exists()) release {
+            storeFile rootProject.file('signature/' + signature.fichier)
+            storePassword signature.motdepasse
+            keyAlias signature.alias
+            keyPassword signature.motdepasse
+        }
+    }
+    buildTypes { release { if (signatureFile.exists()) signingConfig signingConfigs.release } }
+    buildFeatures { buildConfig true }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies {
+    implementation 'androidx.media3:media3-exoplayer:1.9.0'
+    implementation 'androidx.media3:media3-ui:1.9.0'
+    implementation 'org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1' // DTS, TrueHD… (GPL-3.0)
+}

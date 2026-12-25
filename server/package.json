@@ -1,0 +1,10 @@
+{
+  "name": "salon-server",
+  "version": "1.2.0",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "description": "Serveur local de TvMAX : indexe les disques et diffuse les vidéos vers la TV",
+  "main": "index.js",
+  "engines": { "node": ">=18" },
+  "scripts": { "start": "node index.js", "test": "node --test test/*.test.js" }
+}

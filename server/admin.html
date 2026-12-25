@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>TvMAX – réglages</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2efea,#1f1d1b);--card:light-dark(#fff,#2b2826);--line:light-dark(#ddd6cd,#403b37);--dim:light-dark(#6d655c,#a89f95);--acc:light-dark(#b65300,#ff9330)}
+body{margin:0;background:var(--bg);font:16px/1.5 system-ui}main{max-width:720px;margin:auto;padding:40px 20px}
+h1{margin:0 0 4px;font-size:28px}h2{font-size:18px;margin:0 0 8px}p{margin:0 0 12px;color:var(--dim)}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-top:16px}
+.code{font:600 40px/1.2 ui-monospace,monospace;letter-spacing:.15em;color:var(--acc)}
+li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}ul{list-style:none;margin:0 0 12px;padding:0}
+button,input{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:transparent;color:inherit}button{cursor:pointer}button.main{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#1f1d1b)}
+input{width:100%;box-sizing:border-box;margin-bottom:10px}:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+dialog{width:min(560px,90vw);border:1px solid var(--line);border-radius:14px;background:var(--card);color:inherit;padding:20px}dialog ul{max-height:46vh;overflow:auto}dialog li button{width:100%;text-align:left;border:0}
+.err{color:light-dark(#b3261e,#ff8a80)}
+</style>
+<main><h1>TvMAX</h1><p id="status" role="status">Chargement…</p>
+<section><h2>Connecter la TV</h2><p>Ouvrez TvMAX sur la TV, choisissez cet ordinateur puis entrez ce code.</p><div class="code" id="code"></div><p id="addr"></p><button id="unpair">Déconnecter tous les appareils</button></section>
+<section><h2>Dossiers de vidéos</h2><ul id="folders"></ul><button class="main" id="add">Ajouter un dossier</button> <button id="scan">Analyser maintenant</button></section>
+<section><h2>Affiches et résumés</h2><p id="tmdb"></p><form id="tf"><input id="key" type="password" autocomplete="off" aria-label="Clé TMDB" placeholder="Clé API TMDB"><button>Enregistrer</button></form></section>
+<section><h2>Conversion</h2><p id="ff"></p></section></main>
+<dialog id="dlg"><h2 id="cur"></h2><p class="err" id="derr"></p><ul id="dirs"></ul><button class="main" id="pick">Choisir ce dossier</button> <button id="close">Annuler</button></dialog>
+<script>
+const $=i=>document.getElementById(i);let here='';
+async function api(r,b){const x=await fetch('/admin'+r,b?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)}:{});const j=await x.json();if(!x.ok)throw Error(j.error||'Erreur');return j}
+const btn=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;return b};
+const row=(...n)=>{const l=document.createElement('li');l.append(...n);return l};
+function show(s){
+ $('status').textContent=s.error||(s.scanning?`Analyse en cours : ${s.scanned} vidéos…`:`${s.movies} films, ${s.shows} séries (${s.episodes} épisodes)`);
+ $('code').textContent=s.code;$('addr').textContent='Adresse : '+(s.addresses.join(' ou ')||'aucun réseau')+` · ${s.devices} appareil(s) connecté(s)`;
+ $('folders').replaceChildren(...s.folders.map(f=>row(f+(s.missing.includes(f)?' (inaccessible)':''),btn('Retirer',()=>act('/folders',{remove:f})))));
+ $('tmdb').textContent=s.tmdb?'Clé enregistrée. Les titres de vos vidéos sont envoyés à TMDB pour trouver les fiches. Enregistrez un champ vide pour arrêter.':'Avec une clé gratuite de themoviedb.org, TvMAX récupère affiches, résumés et notes. Les titres de vos vidéos sont alors envoyés à TMDB.';
+ $('ff').textContent=s.ffmpeg?'ffmpeg détecté : les pistes DTS et TrueHD peuvent être converties pendant la lecture.':'ffmpeg n’est pas installé. La plupart des vidéos se lisent sans lui, mais les pistes DTS et TrueHD peuvent rester muettes selon la TV.'}
+const act=(r,b)=>api(r,b).then(show,e=>alert(e.message));
+async function browse(d){try{const r=await api('/browse'+(d?'?dir='+encodeURIComponent(d):''));here=r.dir;$('derr').textContent='';$('cur').textContent=r.dir;
+ $('dirs').replaceChildren(row(btn('↑ Dossier parent',()=>browse(r.parent))),row(btn('Dossier personnel',()=>browse(r.home))),...r.list.map(n=>row(btn(n,()=>browse(r.dir.replace(/\/$/,'')+'/'+n)))))}catch(e){$('derr').textContent=e.message}}
+$('add').onclick=()=>{$('dlg').showModal();browse()};$('close').onclick=()=>$('dlg').close();
+$('pick').onclick=()=>{$('dlg').close();act('/folders',{add:here})};$('scan').onclick=()=>act('/scan',{});
+$('unpair').onclick=()=>confirm('Déconnecter tous les appareils et changer le code ?')&&act('/unpair',{});
+$('tf').onsubmit=e=>{e.preventDefault();act('/tmdb',{key:$('key').value});$('key').value=''};
+const tick=()=>api('/state').then(show,()=>$('status').textContent='Serveur injoignable');tick();setInterval(tick,3000);
+</script></html>
