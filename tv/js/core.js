@@ -22,6 +22,7 @@ S.icon = n => '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[n] + '</svg>
 
 S.time = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x; };
 S.dur = s => { const m = Math.round(s / 60); return m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60 < 10 ? '0' : '') + m % 60 : m + ' min'; };
+S.spoken = s => { s = Math.max(0, Math.round(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60, n = (v, u) => v ? v + ' ' + u + (v > 1 ? 's' : '') : ''; return [n(h, 'heure'), n(m, 'minute'), h ? '' : n(x, 'seconde')].filter(Boolean).join(' ') || 'début'; };
 S.size = b => b > 1e9 ? (b / 1e9).toFixed(1).replace('.', ',') + ' Go' : Math.max(1, Math.round(b / 1e6)) + ' Mo';
 S.quality = v => !v || !v.w ? '' : v.w > 3000 || v.h > 1700 ? '4K' : v.w > 1700 || v.h > 1000 ? '1080p' : v.w > 1200 || v.h > 700 ? '720p' : 'SD';
 S.channels = n => ({ 1: 'mono', 2: 'stéréo', 6: '5.1', 7: '6.1', 8: '7.1' }[n] || (n ? n + ' canaux' : ''));
@@ -30,7 +31,11 @@ S.lang = c => { const k = String(c || '').toLowerCase().split('-')[0]; return !k
 S.isLang = (code, want) => S.lang(code) === S.lang(want);
 
 let toastTimer;
-S.toast = msg => { const t = S.$('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 4500); };
+// Durée d'affichage des commandes et des messages, en secondes (0 = jusqu'à une action). Réglable : tout le monde ne lit pas à la même vitesse.
+S.hold = () => Number(S.get('osd', 5));
+S.toast = msg => { const t = S.$('toast'); t.hidden = false; t.textContent = msg; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; t.textContent = ''; }, 1000 * Math.max(5, S.hold() || 20)); };
+// Texte invisible, lu par le guide vocal de la TV.
+S.speak = t => { const e = S.$('say'); e.textContent = ''; setTimeout(() => { e.textContent = t; }, 60); };
 
 /* ---------- Serveur ---------- */
 S.request = (host, route, data, timeout) => new Promise((ok, ko) => {

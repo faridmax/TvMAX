@@ -19,9 +19,10 @@
     const inMenu = keep && S.nav.cur ? Array.prototype.indexOf.call(nav.children, S.nav.cur) : -1;
     nav.hidden = v.name === 'connect' || v.name === 'code';
     if (!nav.hidden) nav.innerHTML = [['home', 'play', 'Accueil'], ['search', 'search', 'Recherche'], ['folders', 'folder', 'Dossiers'], ['settings', 'gear', 'Réglages']]
-      .map(n => '<div class="f' + (stack[0] && stack[0].name === n[0] ? ' on' : '') + '" role="button" aria-label="' + n[2] + '" ' + act(() => root(n[0])) + '>' + S.icon(n[1]) + '</div>').join('');
+      .map(n => '<div class="f' + (stack[0] && stack[0].name === n[0] ? ' on" aria-current="page' : '') + '" role="button" aria-label="' + n[2] + '" ' + act(() => root(n[0])) + '>' + S.icon(n[1]) + '</div>').join('');
     win.innerHTML = VIEWS[v.name](v);
     if (v.after) v.after();
+    const h = win.querySelector('h1'); if (!keep) S.speak(h ? h.textContent : v.name === 'home' ? 'Accueil' : '');
     const sc = win.querySelector('.scroll');
     if (keep && v.top && sc) { sc.style.scrollBehavior = 'auto'; sc.scrollTop = v.top; sc.style.scrollBehavior = ''; }
     if (keep && v.rows) win.querySelectorAll('.row').forEach((r, i) => { r.style.scrollBehavior = 'auto'; r.scrollLeft = v.rows[i] || 0; r.style.scrollBehavior = ''; });
@@ -49,7 +50,7 @@
   S.sheet = (title, opts) => {
     if (S.$('sheet').hidden) before = S.nav.cur;
     sheetOpts = opts;
-    S.$('sheet').innerHTML = '<div class="box"><h2>' + esc(title) + '</h2>' + opts.map((o, i) => '<div class="line f' + (o.on ? ' main' : '') + '" role="button" data-o="' + i + '"><span>' + (o.on ? '✓ ' : '') + esc(o.name) + '</span><span>' + esc(o.note || '') + '</span></div>').join('') + '</div>';
+    S.$('sheet').innerHTML = '<div class="box" role="dialog" aria-modal="true" aria-labelledby="sheet-t"><h2 id="sheet-t">' + esc(title) + '</h2>' + opts.map((o, i) => '<div class="line f' + (o.on ? ' main' : '') + '" role="button" aria-label="' + esc([o.name, o.note, o.on && 'sélectionné'].filter(Boolean).join(', ')) + '" data-o="' + i + '"><span>' + (o.on ? '✓ ' : '') + esc(o.name) + '</span><span>' + esc(o.note || '') + '</span></div>').join('') + '</div>';
     S.$('sheet').hidden = false; S.nav.first();
   };
   S.closeSheet = () => { if (S.$('sheet').hidden) return; S.$('sheet').hidden = true; if (before && document.contains(before)) S.nav.focus(before, true); else S.nav.first(); };
@@ -98,18 +99,21 @@
   const img = (x, kind) => { const u = S.src.image(x, kind); return u ? '<img alt="" onerror="this.remove()" src="' + esc(u) + '">' : ''; };
   const length = x => (x.info && x.info.duration) || x.dur || 0;
   const pct = x => x.pos && length(x) ? '<div class="bar" style="width:' + Math.min(100, x.pos / length(x) * 100) + '%"></div>' : '';
+  const state = (x, fresh) => fresh ? 'non vu' : x.pos && length(x) ? 'vu à ' + Math.round(Math.min(100, x.pos / length(x) * 100)) + ' %' : x.seen ? 'vu' : '';
+  const named = a => 'aria-label="' + esc(a.filter(Boolean).join(', ')) + '" ';
   function poster(x) {
     const show = x.type === 'show', fresh = show ? unseen(x) > 0 : !x.seen && !x.pos;
     const seasons = show ? new Set(x.episodes.map(e => e.season)).size : 0;
-    return '<div class="card f" role="button" ' + act(() => go({ name: 'detail', id: x.id })) + '><div class="art" style="background:' + tone(x.title) + '">' +
+    const sub = show ? seasons + (seasons > 1 ? ' saisons' : ' saison') : x.year || (x.info.duration ? S.dur(x.info.duration) : '');
+    return '<div class="card f" role="button" ' + named([x.title, sub, state(x, fresh)]) + act(() => go({ name: 'detail', id: x.id })) + '><div class="art" style="background:' + tone(x.title) + '">' +
       (x.poster ? '' : img(x, 'thumb')) + '<div class="ph"' + (x.poster ? '' : ' style="background:linear-gradient(rgba(0,0,0,.6),rgba(0,0,0,0) 80%)"') + '>' + esc(x.title) + '</div>' + (x.poster ? img(x, 'poster') : '') +
-      (fresh ? '<div class="new"></div>' : '') + pct(x) + '</div><div class="name">' + esc(x.title) + '</div><div class="sub">' + (show ? seasons + (seasons > 1 ? ' saisons' : ' saison') : esc(x.year || (x.info.duration ? S.dur(x.info.duration) : ''))) + '</div></div>';
+      (fresh ? '<div class="new"></div>' : '') + pct(x) + '</div><div class="name">' + esc(x.title) + '</div><div class="sub">' + esc(sub) + '</div></div>';
   }
   const epName = e => 'S' + e.season + ' · É' + e.episode + (e.episodeTitle ? ' – ' + e.episodeTitle : '');
-  const wide = (x, title, sub, f) => '<div class="card wide f" role="button" ' + act(f) + '><div class="art" style="background:' + tone(x.title) + '"><div class="ph">' + esc(x.title) + '</div>' + img(x, 'thumb') +
+  const wide = (x, title, sub, f) => '<div class="card wide f" role="button" ' + named([title, sub, state(x, !x.seen && !x.pos)]) + act(f) + '><div class="art" style="background:' + tone(x.title) + '"><div class="ph">' + esc(x.title) + '</div>' + img(x, 'thumb') +
     '<div class="go">' + S.icon('play') + '</div>' + (x.seen || x.pos ? '' : '<div class="new"></div>') + pct(x) + '</div><div class="name">' + esc(title) + '</div><div class="sub">' + esc(sub) + '</div></div>';
   const play = (x, at) => S.player.play(x, x.show ? x.show.episodes : [x], at == null ? x.pos : at);
-  const row = (title, cards, all) => cards.length ? '<div class="rowhead"><h2>' + esc(title) + '</h2>' + (all ? '<div class="all f" role="button" ' + act(all) + '>Tout voir</div>' : '') + '</div><div class="row">' + cards.join('') + '</div>' : '';
+  const row = (title, cards, all) => cards.length ? '<div class="rowhead"><h2>' + esc(title) + '</h2>' + (all ? '<div class="all f" role="button" aria-label="Tout voir, ' + esc(title) + '" ' + act(all) + '>Tout voir</div>' : '') + '</div><div class="row" role="group" aria-label="' + esc(title) + '">' + cards.join('') + '</div>' : '';
   const top = (t, tools, logo) => '<div class="top">' + (logo ? '<img class="logo" src="img/logo-clair.png" alt="TvMAX">' : '<h1>' + esc(t) + '</h1>') + '<div class="tools">' + (tools || '') + '</div></div>';
   const tool = (icon, name, f) => '<div class="round f" role="button" aria-label="' + name + '" ' + act(f) + '>' + S.icon(icon) + '</div>';
   const sortTool = () => tool('sort', 'Trier', () => S.sheet('Trier par', Object.keys(SORTS).filter(k => S.src.dated || k !== 'recent').map(k => ({ name: SORTS[k][0], on: sortKey() === k, run() { S.set('sort', k); S.refresh(); } }))));
@@ -141,7 +145,7 @@
       const keys = '123456789'.split('').concat(v.ip ? '.' : '⌫', '0', v.ip ? '⌫' : 'OK');
       return '<div class="page">' + top(v.ip ? 'Adresse de l’ordinateur' : 'Code affiché sur l’ordinateur') + '<div class="scroll"><p class="empty" style="padding:20px 200px">' +
         (v.ip ? 'Exemple : 192.168.1.20' : 'Ouvrez http://localhost:8765 sur l’ordinateur pour voir le code.') + '</p><div class="code">' + esc(digits || '–') + '</div><div class="pad">' +
-        keys.map(k => '<div class="f" role="button" ' + act(() => key(k)) + '>' + k + '</div>').join('') + (v.ip ? '<div class="f" style="width:318px" role="button" ' + act(() => key('OK')) + '>OK</div>' : '') + '</div></div></div>';
+        keys.map(k => '<div class="f" role="button" aria-label="' + ({ '⌫': 'Effacer', '.': 'Point' }[k] || k) + '" ' + act(() => key(k)) + '>' + k + '</div>').join('') + (v.ip ? '<div class="f" style="width:318px" role="button" ' + act(() => key('OK')) + '>OK</div>' : '') + '</div></div></div>';
     },
     home() {
       const l = S.lib, all = everything();
@@ -161,12 +165,12 @@
       if (show && v.season == null) v.season = cur.season;
       const i = x.info || {}, vid = i.video;
       const meta = [x.type === 'episode' ? epName(x) : x.year, i.duration ? S.dur(i.duration) : '', S.quality(vid), vid && vid.hdr, x.rating ? '★ ' + String(x.rating).replace('.', ',') : '', (x.genres || []).join(', ')].filter(Boolean).join('  ·  ');
-      const b = (t, f, c) => '<div class="btn f ' + (c || '') + '" role="button" ' + act(f) + '>' + esc(t) + '</div>';
+      const b = (t, f, c) => '<div class="btn f ' + (c || '') + '" role="button" ' + (c === 'main' ? 'aria-describedby="about" ' : c === 'on' ? 'aria-label="' + esc(t) + ', sélectionnée" ' : '') + act(f) + '>' + esc(t) + '</div>';
       const seen = show ? !unseen(x) : x.seen;
       const mark = () => { (show ? x.episodes : [x]).forEach(e => { e.seen = !seen; e.pos = 0; e.at = Date.now(); S.src.progress(e, { seen: !seen }).catch(fail); }); S.refresh(); };
       const spec = (k, t) => t ? '<div><b>' + k + '</b><span>' + esc(t) + '</span></div>' : '';
-      return '<div class="page detail"><div class="scroll"><div class="hero">' + img(x, 'backdrop') + '</div><div style="position:relative"><div class="info"><h1>' + esc(x.title) + '</h1><div class="meta">' + esc(meta) + '</div><p class="plot">' + esc(x.overview) + '</p>' +
-        ((x.cast || []).length ? '<p class="meta">Avec ' + esc(x.cast.join(', ')) + '</p>' : '') + '</div><div class="btns">' +
+      return '<div class="page detail"><div class="scroll"><div class="hero">' + img(x, 'backdrop') + '</div><div style="position:relative"><div class="info"><h1>' + esc(x.title) + '</h1><div id="about"><div class="meta">' + esc(meta) + '</div><p class="plot">' + esc(x.overview) + '</p>' +
+        ((x.cast || []).length ? '<p class="meta">Avec ' + esc(x.cast.join(', ')) + '</p>' : '') + '</div></div><div class="btns">' +
         b((cur.pos ? 'Reprendre à ' + S.time(cur.pos) : 'Lire') + (show ? ' · S' + cur.season + ' É' + cur.episode : ''), () => play(cur), 'main') + (cur.pos ? b('Depuis le début', () => play(cur, 0)) : '') + b(seen ? 'Marquer non vu' : 'Marquer vu', mark) + '</div>' +
         (show ? '<div class="btns">' + seasons.map(n => b(n ? 'Saison ' + n : 'Épisodes spéciaux', () => { v.season = n; S.refresh(); }, n === v.season ? 'on' : '')).join('') + '</div><div class="row">' +
           x.episodes.filter(e => e.season === v.season).map(e => wide(e, e.episode + '. ' + (e.episodeTitle || 'Épisode ' + e.episode), [i2(e), S.quality(e.info.video)].filter(Boolean).join(' · '), () => play(e))).join('') + '</div>'
@@ -178,7 +182,7 @@
     search() {
       const q = norm(query), res = q ? everything().filter(x => norm(x.title).includes(q) || (x.cast || []).some(c => norm(c).includes(q))) : [];
       const k = 'abcdefghijklmnopqrstuvwxyz0123456789'.split('');
-      const type = f => () => { query = f(query).slice(0, 40); S.refresh(); };
+      const type = f => () => { query = f(query).slice(0, 40); S.refresh(); const n = win.querySelectorAll('.results .card').length; S.speak(query ? query + ', ' + (n ? n + (n > 1 ? ' résultats' : ' résultat') : 'aucun résultat') : 'Recherche vide'); };
       return '<div class="page">' + top('Recherche') + '<div class="query">' + esc(query || ' ') + '</div><div class="keys">' + k.map(c => '<div class="f" role="button" ' + act(type(s => s + c)) + '>' + c + '</div>').join('') +
         '<div class="f big" role="button" ' + act(type(s => s + ' ')) + '>Espace</div><div class="f big" role="button" ' + act(type(s => s.slice(0, -1))) + '>Effacer</div><div class="f big" role="button" ' + act(type(() => '')) + '>Vider</div></div>' +
         '<div class="scroll results"><div class="grid">' + res.slice(0, 60).map(poster).join('') + '</div>' + (q && !res.length ? '<div class="empty" style="padding:80px 40px">Aucun titre ne correspond</div>' : '') + '</div></div>';
@@ -197,18 +201,20 @@
     },
     tmdb() {
       return '<div class="page">' + top('Affiches et résumés') + '<div class="scroll"><div class="info"><p>Créez une clé API gratuite sur themoviedb.org, puis saisissez-la ici. ' + (S.android ? 'Avec l’application Google Home ou Google TV du téléphone' : 'Avec l’application SmartThings du téléphone') + ', vous pouvez la coller dans le champ.</p><p class="meta">Les titres de vos vidéos sont alors envoyés à TMDB. Ce produit utilise l’API TMDB mais n’est ni approuvé ni certifié par TMDB.</p></div>' +
-        '<div class="btns"><input id="key" class="f main" autocomplete="off" spellcheck="false" aria-label="Clé TMDB" value="' + esc(S.get('tmdb', '')) + '" ' + act(e => e.focus()) + '></div><div class="btns"><div class="btn f" role="button" ' +
+        '<div class="btns"><div class="field f main" role="button" aria-label="Clé TMDB, champ de saisie" ' + act(() => S.$('key').focus()) + '><input id="key" tabindex="-1" autocomplete="off" spellcheck="false" aria-label="Clé TMDB" value="' + esc(S.get('tmdb', '')) + '"></div></div><div class="btns"><div class="btn f" role="button" ' +
         act(() => { S.set('tmdb', S.$('key').value.trim()); back(); S.src.enrich().then(ok => { S.toast(ok ? 'Fiches à jour' : 'Affiches désactivées'); }, e => S.toast(e.message)); }) + '>Enregistrer</div></div></div></div>';
     },
     settings() {
       const L = { fr: 'Français', en: 'Anglais', es: 'Espagnol', de: 'Allemand', it: 'Italien', ja: 'Japonais' }, Z = { 36: 'Petite', 48: 'Moyenne', 60: 'Grande', 74: 'Très grande' };
-      const line = (a, b, f) => '<div class="line f" role="button" ' + act(f) + '><span>' + esc(a) + '</span><span>' + esc(b) + '</span></div>';
+      const H = { 5: '5 secondes', 10: '10 secondes', 20: '20 secondes', 0: 'Jamais, touche Retour' };
+      const line = (a, b, f) => '<div class="line f" role="button" ' + named([a, b]) + act(f) + '><span>' + esc(a) + '</span><span>' + esc(b) + '</span></div>';
       const choose = (t, k, d, map) => line(t, map[S.get(k, d)], () => S.sheet(t, Object.keys(map).map(o => ({ name: map[o], on: String(S.get(k, d)) === o, run() { S.set(k, o); S.refresh(); } }))));
       const flip = (t, k, d) => line(t, S.get(k, d) ? 'Oui' : 'Non', () => { S.set(k, !S.get(k, d)); S.refresh(); });
-      return '<div class="page">' + top('Réglages') + '<div class="scroll">' + choose('Langue audio préférée', 'audio', 'fr', L) + choose('Taille des sous-titres', 'subSize', 48, Z) + flip('Afficher les sous-titres par défaut', 'subsOn', false) +
-        flip('Enchaîner les épisodes', 'auto', true) + (S.lib.convert ? flip('Convertir les pistes DTS et TrueHD', 'convert', true) : '') +
+      return '<div class="page">' + top('Réglages') + '<div class="scroll">' + choose('Langue audio préférée', 'audio', 'fr', L) + choose('Taille des sous-titres', 'subSize', 48, Z) + choose('Couleur des sous-titres', 'subColor', 'blanc', S.SUB.color) + choose('Fond des sous-titres', 'subBack', 'aucun', S.SUB.back) + flip('Afficher les sous-titres par défaut', 'subsOn', false) +
+        choose('Masquer les commandes de lecture après', 'osd', 5, H) + flip('Enchaîner les épisodes', 'auto', true) + (S.lib.convert ? flip('Convertir les pistes DTS et TrueHD', 'convert', true) : '') +
         (S.src.tmdb ? line('Affiches et résumés (clé TMDB)', S.get('tmdb', '') ? 'Activés' : 'Désactivés', () => go({ name: 'tmdb' })) : '') +
-        line('Source', S.src.label(), () => S.sheet('Changer de source ?', [{ name: 'Annuler', run() {} }, { name: 'Choisir une autre source', run: search }])) + '</div></div>';
+        line('Source', S.src.label(), () => S.sheet('Changer de source ?', [{ name: 'Annuler', run() {} }, { name: 'Choisir une autre source', run: search }])) +
+        '<div class="subdemo" aria-hidden="true"><div style="' + S.subStyle() + '"><span>Exemple de sous-titre</span></div></div></div></div>';
     }
   };
   const i2 = e => e.info.duration ? S.dur(e.info.duration) : '';
@@ -242,6 +248,7 @@
   function boot() {
     const kind = S.get('kind', '');
     win.innerHTML = '<div class="splash"><img src="img/logo-clair.png" alt="TvMAX"><p>Connexion…</p></div>';
+    win.focus(); // le guide vocal exige un élément actif dès l'ouverture
     if (!kind) return S.findBox().then(useBox, search); // premier lancement : la Freebox d'abord
     S.src = kind === 'box' ? S.BoxSource(S.get('box', null)) : S.MacSource();
     load().then(() => root('home'), e => { fail(e); if (!e || e.status !== 401) search(); });
@@ -252,7 +259,7 @@
   ['MediaPlay', 'MediaPause', 'MediaPlayPause', 'MediaStop', 'MediaRewind', 'MediaFastForward'].concat('0123456789'.split('')).forEach(k => { try { window.tizen.tvinputdevice.registerKey(k); } catch (e) { /* touche absente */ } });
   document.addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT') { // clavier de la TV ou du téléphone ouvert
-      if ([13, 65376, 65385, 27, 10009, 38, 40].includes(e.keyCode)) { e.preventDefault(); e.target.blur(); }
+      if ([13, 65376, 65385, 27, 10009, 38, 40].includes(e.keyCode)) { e.preventDefault(); e.target.blur(); S.nav.focus(S.nav.cur, true); }
       return;
     }
     const k = e.keyCode >= 48 && e.keyCode <= 57 ? String(e.keyCode - 48) : KEYS[e.keyCode]; if (!k) return;
@@ -261,7 +268,7 @@
   // Une touche, d'où qu'elle vienne : clavier ici, dispatchKeyEvent sur Android.
   S.remote = k => {
     if (/^\d$/.test(k)) { if (view && view.name === 'code' && S.$('sheet').hidden) key(k); return; }
-    if (document.activeElement && document.activeElement.tagName === 'INPUT') { if (k === 'back') document.activeElement.blur(); return; }
+    if (document.activeElement && document.activeElement.tagName === 'INPUT') { if (k === 'back') { document.activeElement.blur(); S.nav.focus(S.nav.cur, true); } return; }
     if (k === 'back') return back();
     if (S.player.open && S.$('sheet').hidden) return S.player.key(k);
     if (k === 'ok') { if (!S.nav.alive()) return S.nav.first(); return S.ok(S.nav.cur); }

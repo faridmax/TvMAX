@@ -18,11 +18,24 @@
       else if (y + e.offsetHeight + 40 > p.scrollTop + p.clientHeight) p.scrollTop = y + e.offsetHeight + 40 - p.clientHeight;
     }
   }
+  // Le guide vocal ne lit que l'élément qui a le vrai focus du navigateur.
+  const canPrevent = (() => { let ok = false; try { document.createElement('div').focus({ get preventScroll() { ok = true; return true; } }); } catch (e) { /* ancien moteur */ } return ok; })();
+  function real(e) {
+    if (document.activeElement === e) return;
+    if (!e.hasAttribute('tabindex')) e.setAttribute('tabindex', '-1');
+    if (canPrevent) return e.focus({ preventScroll: true });
+    // Avant Chromium 64, focus() fait défiler la page : on remet chaque zone à sa place.
+    const at = [];
+    for (let p = e.parentElement; p; p = p.parentElement) at.push([p, p.scrollLeft, p.scrollTop]);
+    e.focus();
+    at.forEach(a => { if (a[0].scrollLeft === a[1] && a[0].scrollTop === a[2]) return; const b = a[0].style.scrollBehavior; a[0].style.scrollBehavior = 'auto'; a[0].scrollLeft = a[1]; a[0].scrollTop = a[2]; a[0].style.scrollBehavior = b; });
+  }
   N.focus = (e, quiet) => {
     if (!e) return;
     if (N.cur) N.cur.classList.remove('focus');
     N.cur = e;
     e.classList.add('focus');
+    real(e);
     if (!quiet) reveal(e);
     if (N.onmove) N.onmove(e);
   };

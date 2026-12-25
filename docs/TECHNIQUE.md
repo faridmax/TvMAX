@@ -47,6 +47,10 @@ Pour ajouter une source, créez un objet avec les mêmes méthodes que `BoxSourc
 
 Le menu de gauche (`#nav`) et le contenu (`#win`) sont deux zones séparées. Haut et bas restent dans la zone courante. Gauche n'entre dans le menu que s'il n'y a plus rien à gauche ; droite revient sur le dernier élément choisi. Un élément sélectionnable porte la classe `f`.
 
+## Accessibilité
+
+Le guide vocal de la TV ne lit que l'élément qui a le focus du navigateur : `S.nav.focus` déplace donc le vrai focus en même temps que la classe `focus`. Tout élément `f` doit avoir un nom, par son texte ou par `aria-label` ; les états montrés par une couleur (non vu, progression, choix en cours) doivent y figurer. `S.speak` annonce un texte sans l'afficher. Le champ de saisie est placé dans un cadre `f`, pour ne pas ouvrir le clavier au simple passage du curseur.
+
 ## Données gardées sur la TV
 
 Dans `localStorage`, avec le préfixe `salon.` : `box.files` (liste), `box.infos` (en-têtes), `box.progress` (positions), `box.meta` (fiches TMDB), `tmdb` (clé), réglages. Désinstaller l'app les efface.

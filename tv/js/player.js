@@ -10,14 +10,18 @@
   const canConvert = () => !!(S.lib && S.lib.convert);
   const label = x => x.type === 'episode' ? x.title + ' – S' + x.season + ' E' + x.episode + (x.episodeTitle ? ' ' + x.episodeTitle : '') : x.title;
 
+  // Apparence des sous-titres texte, réglable pour les images claires et la basse vision.
+  S.SUB = { color: { blanc: 'Blanc', jaune: 'Jaune', cyan: 'Cyan', vert: 'Vert' }, back: { aucun: 'Aucun', voile: 'Semi-transparent', noir: 'Noir' } };
+  S.subStyle = () => 'font-size:' + S.get('subSize', 48) + 'px;color:' + ({ jaune: '#ffee32', cyan: '#5ff4ff', vert: '#7dff7a' }[S.get('subColor', 'blanc')] || '#fff') + ';--back:' + ({ voile: 'rgba(0,0,0,.6)', noir: '#000' }[S.get('subBack', 'aucun')] || 'transparent');
+
   function draw() {
     box().innerHTML = '<div id="subs"></div><div id="busy"></div><div id="osd"><div class="title"><h1>' + S.esc(label(item)) + '</h1><div class="sub">' +
       S.esc([S.quality(item.info.video), item.info.video && item.info.video.hdr, item.info.container].filter(Boolean).join(' · ')) + '</div></div>' +
-      '<div class="ctl"><div class="time"><span id="t0"></span><span id="t1"></span></div><div class="track f" data-p="bar"><div><i id="fill"></i></div></div><div class="pbtns">' +
+      '<div class="ctl"><div class="time"><span id="t0"></span><span id="t1"></span></div><div class="track f" data-p="bar" role="button" aria-label="Position, gauche et droite pour se déplacer"><div><i id="fill"></i></div></div><div class="pbtns">' +
       [['back', 'back', 'Reculer de 10 s'], ['play', 'pause', 'Lecture ou pause'], ['fwd', 'fwd', 'Avancer de 30 s'], ['audio', 'audio', 'Audio'], ['subs', 'subs', 'Sous-titres'], ['ratio', 'ratio', 'Format de l’image']]
         .concat(next ? [['next', 'next', 'Épisode suivant']] : [])
         .map(b => '<div class="f" role="button" aria-label="' + b[2] + '" data-p="' + b[0] + '">' + S.icon(b[1]) + '</div>').join('') + '</div></div></div>';
-    S.$('subs').style.fontSize = S.get('subSize', 48) + 'px';
+    S.$('subs').style.cssText = S.subStyle();
   }
   function paint() {
     const d = total(), p = target == null ? pos : target;
@@ -25,16 +29,16 @@
     S.$('t1').textContent = d ? '-' + S.time(d - p) : '';
     S.$('fill').style.width = d ? Math.min(100, p / d * 100) + '%' : '0';
     const b = box().querySelector('[data-p=play]'), st = eng.playing() ? 'pause' : 'play';
-    if (b.dataset.s !== st) { b.dataset.s = st; b.innerHTML = S.icon(st); }
+    if (b.dataset.s !== st) { b.dataset.s = st; b.innerHTML = S.icon(st); b.setAttribute('aria-label', st === 'pause' ? 'Pause' : 'Lecture'); }
   }
   const visible = () => box().classList.contains('osd');
   P.show = stay => {
     if (!visible()) S.nav.focus(box().querySelector('[data-p=play]'));
     box().classList.add('osd'); paint(); clearTimeout(hideT);
-    if (!stay) hideT = setTimeout(() => { if (P.open && eng.playing() && S.$('sheet').hidden) box().classList.remove('osd'); else if (P.open) P.show(); }, 4500);
+    if (!stay && S.hold()) hideT = setTimeout(() => { if (P.open && eng.playing() && S.$('sheet').hidden) box().classList.remove('osd'); else if (P.open) P.show(); }, S.hold() * 1000);
   };
   const busy = b => { const e = S.$('busy'); if (e) e.hidden = !b; };
-  const say = t => { const e = S.$('subs'); if (e) e.textContent = t; };
+  const say = t => { const e = S.$('subs'); if (e) e.innerHTML = t ? '<span>' + S.esc(t) + '</span>' : ''; };
   const plain = t => String(t || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '').replace(/\{\\[^}]*\}/g, '').replace(/\\N/g, '\n');
 
   function save(force) {
@@ -120,7 +124,7 @@
     }
     document.body.classList.add('playing'); box().hidden = false; draw();
     if (textSel && textSel.kind === 'ext') external(textSel.i);
-    S.saver(false); P.show(); start(at || 0);
+    S.saver(false); P.show(); S.speak(label(it)); start(at || 0);
   };
   P.close = () => {
     if (!P.open) return;
@@ -135,7 +139,7 @@
     const t = total();
     target = Math.max(0, Math.min(t ? t - 3 : Infinity, (target == null ? pos : target) + d));
     P.show(); clearTimeout(seekT);
-    seekT = setTimeout(() => { const to = target; target = null; pos = to; say(''); if (conv) start(to); else eng.seek(to); }, 450);
+    seekT = setTimeout(() => { const to = target; target = null; pos = to; say(''); S.speak(S.spoken(to)); if (conv) start(to); else eng.seek(to); }, 450);
   };
 
   P.press = what => {

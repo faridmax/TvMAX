@@ -1,5 +1,5 @@
 /* Compatible moteurs TV 2018+ (Chromium 56) : ni gap en flex, ni inset, ni aspect-ratio. */
-:root { --ink: #fff; --dim: rgba(255,255,255,.72); --acc: #ff8a1f; --glass: rgba(150,142,132,.34); }
+:root { --ink: #fff; --dim: rgba(255,255,255,.88); --acc: #ff8a1f; --glass: rgba(150,142,132,.34); }
 * { box-sizing: border-box; }
 html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
 html.android { background: transparent; }
@@ -26,12 +26,14 @@ h2 { font-size: 32px; font-weight: 600; margin: 0; }
 .round { width: 68px; height: 68px; border-radius: 34px; padding: 18px; background: rgba(255,255,255,.16); margin-left: 20px; }
 .round svg { width: 32px; height: 32px; display: block; }
 
-.f { cursor: pointer; outline: none; }
+.f, #win { outline: none; }
+.f { cursor: pointer; }
+#say { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; opacity: .01; white-space: nowrap; }
 .focus { background: #fff !important; color: #24211f !important; }
 svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 .rowhead { display: flex; justify-content: space-between; align-items: center; padding: 0 32px; height: 56px; }
-.all { color: #ffa24d; padding: 6px 18px; border-radius: 24px; }
+.all { color: #ffd2a3; padding: 6px 18px; border-radius: 24px; }
 .row { white-space: nowrap; overflow: hidden; scroll-behavior: smooth; padding: 14px 24px 18px; font-size: 0; }
 .grid { padding: 8px 24px; font-size: 0; }
 .card { display: inline-block; vertical-align: top; font-size: 26px; margin: 0 10px 10px; padding: 0; white-space: normal; width: 192px; }
@@ -83,6 +85,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 
 #player { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
 #subs { position: absolute; left: 160px; right: 160px; bottom: 90px; text-align: center; white-space: pre-line; font-weight: 600; line-height: 1.3; text-shadow: 0 0 6px #000, 0 2px 6px #000, 2px 2px 2px #000, -2px -2px 2px #000; }
+#subs span, .subdemo span { background: var(--back); padding: 2px 14px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.subdemo { margin: 14px 52px 0; padding: 14px; border-radius: 18px; text-align: center; font-weight: 600; line-height: 1.3; background: linear-gradient(90deg, #1d2a33, #7f95a3 55%, #f1efe9); text-shadow: 0 0 6px #000, 0 2px 6px #000, 2px 2px 2px #000, -2px -2px 2px #000; }
 .osd #subs { bottom: 300px; }
 #osd { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .2s; background: linear-gradient(0deg, rgba(0,0,0,.8) 0, rgba(0,0,0,0) 36%, rgba(0,0,0,0) 78%, rgba(0,0,0,.65)); }
 .osd #osd { opacity: 1; }
@@ -104,7 +108,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 #sheet .box { position: absolute; right: 60px; top: 60px; width: 640px; max-height: 960px; padding: 32px 14px; border-radius: 40px; background: #4a443f; overflow: hidden; scroll-behavior: smooth; }
 #sheet h2 { padding: 0 38px 18px; }
 #toast { position: absolute; left: 50%; bottom: 80px; transform: translateX(-50%); max-width: 1200px; padding: 20px 40px; border-radius: 36px; background: #24211f; }
-#key { width: 900px; height: 76px; margin: 6px 10px; padding: 0 28px; border: 3px solid rgba(255,255,255,.4); border-radius: 20px; background: rgba(0,0,0,.25); color: #fff; font: inherit; }
+.field { margin: 6px 10px; padding: 5px; border-radius: 24px; }
+#key { display: block; width: 900px; height: 76px; margin: 0; padding: 0 28px; border: 3px solid rgba(255,255,255,.4); border-radius: 20px; background: #3a3531; color: #fff; font: inherit; }
 #key:focus { border-color: var(--acc); }
 .logo { height: 92px; display: block; }
 .splash { padding-top: 260px; text-align: center; color: var(--dim); }

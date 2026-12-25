@@ -27,6 +27,10 @@ TvMAX lit les vidéos des disques de la **Freebox** directement sur la TV, sans 
 
 Le coin orange signale une vidéo jamais lue ; la barre orange, l'endroit où vous vous êtes arrêté.
 
+## Accessibilité
+
+L'app fournit au guide vocal de la TV le nom de l'élément choisi. Dans **Réglages** : taille, couleur et fond des sous-titres texte, et durée d'affichage des commandes de lecture.
+
 ## Installer sur Android TV
 
 Sur la TV, installez **Downloader by AFTVnews** depuis le Play Store, tapez `faridmax.github.io/TvMAX`, puis choisissez Télécharger. Android 6 ou plus récent.
