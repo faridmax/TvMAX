@@ -6,7 +6,7 @@ permissions: { contents: read }
 concurrency: { group: appletv, cancel-in-progress: true }
 jobs:
   app:
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
