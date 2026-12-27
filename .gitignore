@@ -11,3 +11,13 @@ android/local.properties
 *.keystore
 .DS_Store
 .claude/
+
+# App Apple TV : fichiers téléchargés ou générés
+appletv/Frameworks/
+appletv/.outils/
+appletv/*.xcodeproj/
+appletv/Info.plist
+appletv/Assets.xcassets/
+appletv/d/
+appletv/ipa/
+*.ipa

@@ -1,0 +1,50 @@
+# Projet Xcode de l'app Apple TV, généré par XcodeGen (voir outils/preparer.sh).
+name: TvMAX
+options: { bundleIdPrefix: io.github.faridmax, deploymentTarget: { tvOS: "17.0" }, createIntermediateGroups: true }
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.4.0"
+    CURRENT_PROJECT_VERSION: "10400"
+    TARGETED_DEVICE_FAMILY: "3"
+    ENABLE_BITCODE: "NO"
+targets:
+  TvMAX:
+    type: application
+    platform: tvOS
+    sources:
+      - Sources
+      - Assets.xcassets
+      - { path: js, buildPhase: resources }
+      - { path: ../tv/js/core.js, buildPhase: resources }
+      - { path: ../tv/js/sources.js, buildPhase: resources }
+      - { path: ../tv/js/shared, buildPhase: resources }
+    dependencies:
+      - { framework: Frameworks/TVVLCKit.xcframework, embed: true }
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.faridmax.tvmax
+        ASSETCATALOG_COMPILER_APPICON_NAME: Icone
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: TvMAX
+        CFBundleDevelopmentRegion: fr
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Dark
+        ITSAppUsesNonExemptEncryption: false
+        NSLocalNetworkUsageDescription: TvMAX lit les vidéos de votre Freebox sur le réseau local.
+        # La Freebox ne propose pas de HTTPS sur le réseau local.
+        NSAppTransportSecurity: { NSAllowsArbitraryLoads: true, NSAllowsLocalNetworking: true }
+  TvMAXTests:
+    type: bundle.ui-testing
+    platform: tvOS
+    sources: [Tests]
+    dependencies: [{ target: TvMAX }]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: io.github.faridmax.tvmax.tests, GENERATE_INFOPLIST_FILE: "YES" } }
+schemes:
+  TvMAX:
+    build: { targets: { TvMAX: all, TvMAXTests: [test] } }
+    test: { targets: [TvMAXTests] }

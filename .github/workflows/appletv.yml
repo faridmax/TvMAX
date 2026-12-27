@@ -1,0 +1,46 @@
+name: Apple TV
+on:
+  push: { branches: [apple-tv], paths: ['appletv/**', 'tv/js/**', '.github/workflows/appletv.yml'] }
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: appletv, cancel-in-progress: true }
+jobs:
+  app:
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: appletv/outils/preparer.sh
+      - name: Fabriquer l'app pour l'Apple TV, sans signature
+        working-directory: appletv
+        run: |
+          set -o pipefail
+          xcodebuild -project TvMAX.xcodeproj -scheme TvMAX -configuration Release -sdk appletvos -derivedDataPath d CODE_SIGNING_ALLOWED=NO build | grep -E "error|warning: |BUILD" || true
+          test -d d/Build/Products/Release-appletvos/TvMAX.app
+          mkdir -p ipa/Payload && cp -R d/Build/Products/Release-appletvos/TvMAX.app ipa/Payload/
+          cd ipa && zip -qry TvMAX-AppleTV.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: ipa, path: appletv/ipa/TvMAX-AppleTV.ipa }
+  essais:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          brew install ffmpeg > /dev/null & A=$!
+          appletv/outils/preparer.sh & B=$!
+          wait $A; wait $B
+          appletv/outils/videos-test.sh "$PWD/videos"
+      - name: Essais à la télécommande sur le simulateur
+        working-directory: appletv
+        run: |
+          set -o pipefail
+          python3 outils/fausse-freebox.py ../videos & 
+          ID=$(xcrun simctl list devices available | grep -A20 "tvOS" | grep "Apple TV" | head -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$ID" || true
+          xcodebuild test -project TvMAX.xcodeproj -scheme TvMAX -destination "id=$ID" -derivedDataPath d -resultBundlePath r.xcresult | grep -E "error|Test Case|TvMAX|TEST|BUILD"
+      - if: always()
+        run: cd appletv && xcrun xcresulttool export attachments --path r.xcresult --output-path captures || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: captures, path: appletv/captures }
