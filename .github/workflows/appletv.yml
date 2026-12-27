@@ -29,7 +29,7 @@ jobs:
         run: |
           python3 outils/fausse-freebox.py ../videos &
           ID=$(xcrun simctl list devices available | grep -A20 "tvOS" | grep "Apple TV" | head -1 | grep -oE '[0-9A-F-]{36}')
-          xcodebuild test -project TvMAX.xcodeproj -scheme TvMAX -destination "id=$ID" -derivedDataPath d -resultBundlePath r.xcresult > essais.log 2>&1; R=$?
+          xcodebuild test -project TvMAX.xcodeproj -scheme TvMAX -destination "id=$ID" -derivedDataPath d -resultBundlePath r.xcresult > essais.log 2>&1 && R=0 || R=$?
           grep -E "error:|Test Case.*(passed|failed)|TEST " essais.log | sort -u
           exit $R
       - if: always()
