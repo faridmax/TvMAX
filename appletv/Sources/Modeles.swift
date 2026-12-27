@@ -40,6 +40,39 @@ struct Video: Decodable, Identifiable, Hashable {
     /// Épisode à lancer depuis la fiche d'une série.
     var courant: Video { episodes.flatMap { l in l.first { $0.position > 0 } ?? l.first { !$0.vu } ?? l.first } ?? self }
 }
+/// Textes affichés, découpés en petites étapes : le compilateur refuse les longues expressions dans les vues.
+extension Video {
+    var dureeTexte: String { duree > 0 ? Texte.duree(duree) : "" }
+    var tailleTexte: String { taille > 0 ? Texte.taille(taille) : "" }
+    var anneeTexte: String { annee.map { String($0) } ?? "" }
+    var reperes: String { type == "episode" ? numero : anneeTexte }
+    var sousTitreAffiche: String {
+        if serie { let n = saisons.count; return n > 1 ? "\(n) saisons" : "\(n) saison" }
+        return annee == nil ? dureeTexte : anneeTexte
+    }
+    var titreEpisode: String { let n = episode ?? 0; return "\(n). " + (nomEpisode ?? "Épisode \(n)") }
+    var ligne: String {
+        var l: [String] = [reperes, dureeTexte, qualite, hdr ?? ""]
+        if let note { l.append("★ " + String(format: "%.1f", note).replacingOccurrences(of: ".", with: ",")) }
+        l.append(genres.joined(separator: ", "))
+        return l.liste("  ·  ")
+    }
+    var actionLire: String {
+        let c = courant
+        let debut: String = c.position > 0 ? "Reprendre à " + Texte.temps(c.position) : "Lire"
+        return serie ? debut + " · S\(c.saison ?? 0) É\(c.episode ?? 0)" : debut
+    }
+    var technique: [(String, String)] {
+        var image: [String] = []
+        if let v = video { image.append(v.codec ?? ""); if let l = v.l, l > 0 { image.append("\(l) × \(v.h ?? 0)") } }
+        image.append(hdr ?? "")
+        let sons: [String] = audio.map { [$0.langue, $0.codec, $0.canaux].liste(" ") }
+        var textes: [String] = sousTitres.map { [$0.langue, $0.codec, $0.force ? "forcés" : ""].liste(" ") }
+        for e in externes { textes.append(e.nom + " (fichier)") }
+        let l: [(String, String)] = [("Fichier", fichier), ("Dossier", dossier), ("Format", [conteneur, tailleTexte].liste()), ("Vidéo", image.liste()), ("Audio", sons.liste(", ")), ("Sous-titres", textes.liste(", "))]
+        return l.filter { !$0.1.isEmpty }
+    }
+}
 struct Bibliotheque: Decodable { var films: [Video]; var series: [Video] }
 
 enum Texte {

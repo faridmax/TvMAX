@@ -24,7 +24,7 @@ struct Vignette: View {
 
 struct Affiche: View {
     let video: Video
-    private var detail: String { video.serie ? "\(video.saisons.count) saison\(video.saisons.count > 1 ? "s" : "")" : video.annee.map(String.init) ?? (video.duree > 0 ? Texte.duree(video.duree) : "") }
+    private var detail: String { video.sousTitreAffiche }
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             NavigationLink(value: Route.fiche(video.id)) { Vignette(video: video) }.buttonStyle(.card)
@@ -74,7 +74,7 @@ struct Accueil: View {
                 }.focusSection()
                 if biblio.tout.isEmpty { Text("Aucune vidéo n’a été trouvée sur les disques de la Freebox.").foregroundStyle(.secondary) }
                 let reprise = biblio.aReprendre
-                if !reprise.isEmpty { Rangee(titre: "Reprendre") { ForEach(reprise) { v in CarteLarge(video: v, titre: v.titre, detail: v.type == "episode" ? v.numero : v.annee.map(String.init) ?? "") } } }
+                if !reprise.isEmpty { Rangee(titre: "Reprendre") { ForEach(reprise) { v in CarteLarge(video: v, titre: v.titre, detail: v.reperes) } } }
                 if !biblio.tout.isEmpty { Rangee(titre: "Sélection du jour", tout: .liste("Toutes les vidéos", .tout)) { ForEach(biblio.selection) { Affiche(video: $0) } } }
                 if !biblio.films.isEmpty { Rangee(titre: "Films", tout: .liste("Films", .films)) { ForEach(Biblio.trier(biblio.films, tri).prefix(24)) { Affiche(video: $0) } } }
                 if !biblio.series.isEmpty { Rangee(titre: "Séries", tout: .liste("Séries", .series)) { ForEach(Biblio.trier(biblio.series, tri).prefix(24)) { Affiche(video: $0) } } }
@@ -134,7 +134,7 @@ struct Dossiers: View {
                 NavigationLink(value: Route.dossier(prefixe + n)) { HStack { Label(n, systemImage: "folder"); Spacer(); Text("\(sous[n]!.count) vidéo\(sous[n]!.count > 1 ? "s" : "")").foregroundStyle(.secondary) } }
             }
             ForEach(tous.filter { $0.dossier == chemin }.sorted { $0.fichier.localizedStandardCompare($1.fichier) == .orderedAscending }) { v in
-                NavigationLink(value: Route.fiche(v.id)) { HStack { Text(v.fichier).lineLimit(1); Spacer(); Text([v.duree > 0 ? Texte.duree(v.duree) : "", v.taille > 0 ? Texte.taille(v.taille) : ""].liste()).foregroundStyle(.secondary) } }
+                NavigationLink(value: Route.fiche(v.id)) { HStack { Text(v.fichier).lineLimit(1); Spacer(); Text([v.dureeTexte, v.tailleTexte].liste()).foregroundStyle(.secondary) } }
             }
         }.navigationTitle(chemin.split(separator: "/").last.map(String.init) ?? "Dossiers")
     }
@@ -160,12 +160,12 @@ struct Fiche: View {
                 VStack(alignment: .leading, spacing: 28) {
                     VStack(alignment: .leading, spacing: 18) {
                         Text(v.titre).font(.title.bold()).accessibilityAddTraits(.isHeader)
-                        Text([v.type == "episode" ? v.numero : v.annee.map(String.init) ?? "", v.duree > 0 ? Texte.duree(v.duree) : "", v.qualite, v.hdr ?? "", v.note.map { "★ " + String(format: "%.1f", $0).replacingOccurrences(of: ".", with: ",") } ?? "", v.genres.joined(separator: ", ")].liste("  ·  ")).foregroundStyle(.secondary)
+                        Text(v.ligne).foregroundStyle(.secondary)
                         if !v.resume.isEmpty { Text(v.resume).lineLimit(6) }
                         if !v.acteurs.isEmpty { Text("Avec " + v.acteurs.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary) }
                     }.frame(maxWidth: 1100, alignment: .leading).padding(.top, 60)
                     HStack(spacing: 28) {
-                        Button((c.position > 0 ? "Reprendre à " + Texte.temps(c.position) : "Lire") + (v.serie ? " · S\(c.saison ?? 0) É\(c.episode ?? 0)" : "")) { biblio.lire(c) }.accessibilityHint(v.resume).accessibilityIdentifier("lire")
+                        Button(v.actionLire) { biblio.lire(c) }.accessibilityHint(v.resume).accessibilityIdentifier("lire")
                         if c.position > 0 { Button("Depuis le début") { biblio.lire(c, depuis: 0) } }
                         Button(vu ? "Marquer non vu" : "Marquer vu") { biblio.marquer(v, vu: !vu) }
                     }.focusSection()
@@ -175,7 +175,7 @@ struct Fiche: View {
                             ScrollView(.horizontal) { HStack(spacing: 24) { ForEach(v.saisons, id: \.self) { n in Button { saison = n } label: { Text(n == 0 ? "Épisodes spéciaux" : "Saison \(n)").underline(n == s) }.accessibilityAddTraits(n == s ? .isSelected : []) } }.padding(.vertical, 20) }.scrollClipDisabled().focusSection()
                         }
                         ScrollView(.horizontal) {
-                            LazyHStack(alignment: .top, spacing: 44) { ForEach(e.filter { ($0.saison ?? 0) == s }) { x in CarteLarge(video: x, titre: "\(x.episode ?? 0). " + (x.nomEpisode ?? "Épisode \(x.episode ?? 0)"), detail: [x.duree > 0 ? Texte.duree(x.duree) : "", x.qualite].liste()) } }.padding(.vertical, 30)
+                            LazyHStack(alignment: .top, spacing: 44) { ForEach(e.filter { ($0.saison ?? 0) == s }) { x in CarteLarge(video: x, titre: x.titreEpisode, detail: [x.dureeTexte, x.qualite].liste()) } }.padding(.vertical, 30)
                         }.scrollClipDisabled().focusSection()
                     } else { technique(v) }
                 }.frame(maxWidth: .infinity, alignment: .leading)
@@ -184,12 +184,7 @@ struct Fiche: View {
     }
 
     private func technique(_ v: Video) -> some View {
-        let l: [(String, String)] = [
-            ("Fichier", v.fichier), ("Dossier", v.dossier), ("Format", [v.conteneur, v.taille > 0 ? Texte.taille(v.taille) : ""].liste()),
-            ("Vidéo", v.video.map { x in [x.codec ?? "", (x.l ?? 0) > 0 ? "\(x.l!) × \(x.h ?? 0)" : "", v.hdr ?? ""].liste() } ?? ""),
-            ("Audio", v.audio.map { [$0.langue, $0.codec, $0.canaux].liste(" ") }.joined(separator: ", ")),
-            ("Sous-titres", (v.sousTitres.map { $0.langue + " " + $0.codec + ($0.force ? " forcés" : "") } + v.externes.map { $0.nom + " (fichier)" }).joined(separator: ", "))
-        ].filter { !$0.1.isEmpty }
+        let l = v.technique
         return Grid(alignment: .topLeading, horizontalSpacing: 30, verticalSpacing: 10) { ForEach(l, id: \.0) { a in GridRow { Text(a.0).bold(); Text(a.1).foregroundStyle(.secondary) } } }.font(.caption).focusable().accessibilityElement(children: .combine)
     }
 }
